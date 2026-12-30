@@ -1235,7 +1235,11 @@ startQuizUI("ar","All");
 var SESSION_KEY="dg_session_v2";
 var SESSION_TTL=7*24*60*60*1000;  /* re-sign-in weekly; keeps the admin login log fresh */
 function dgCfg(){ return window.DG_CONFIG||{}; }
-function getSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)||"null"); }catch(e){ return null; } }
+/* The admin password is kept in memory only (__admCred). An older version saved it as "ap": remove it when found. */
+function getSession(){ try{ var s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");
+  if(s&&"ap" in s){ delete s.ap; localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
+  return s; }catch(e){ return null; } }
+getSession();
 function setSession(u){ try{ u.ts=Date.now(); localStorage.setItem(SESSION_KEY, JSON.stringify(u)); }catch(e){} }
 function clearSession(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
 function sessionValid(s){ return !!(s&&s.email&&s.ts&&(Date.now()-s.ts<SESSION_TTL)); }
@@ -1403,15 +1407,14 @@ async function adminLogin(email,pass){
   try{
     var r=await dgApi({action:"admin_data",adminEmail:email,adminPassword:pass});
     if(r&&r.ok){ __admCred={e:email,p:pass};
-      enterApp({name:"Admin",email:email,admin:true,ap:pass});
+      enterApp({name:"Admin",email:email,admin:true});
       var ap=document.getElementById("adPass"); if(ap) ap.value="";
     } else { m.className="authmsg err"; m.textContent = (r&&r.error==="bad_admin")?"Wrong admin email or password.":"Couldn't sign in."; }
   }catch(err){ m.className="authmsg err"; m.textContent = err.message==="not_configured"?"Not connected yet — finish the Google setup.":"Couldn't reach the server."; }
   b.disabled=false; b.textContent="Sign in as admin";
 }
 async function saveNotifyEmail(){
-  if(!__admCred){ var ss=getSession(); if(ss&&ss.admin&&ss.ap) __admCred={e:ss.email,p:ss.ap}; }
-  if(!__admCred) return;
+  if(!__admCred){ showScreen("admin"); showGate(); return; }
   var inp=document.getElementById("admNotify"), msg=document.getElementById("admNotifyMsg"), btn=document.getElementById("admNotifySave");
   var email=((inp&&inp.value)||"").trim();
   if(!email){ msg.className="adm-set-msg err"; msg.textContent="Enter an email address."; return; }
@@ -1423,7 +1426,6 @@ async function saveNotifyEmail(){
   btn.disabled=false; btn.textContent=old;
 }
 async function openDashboard(){
-  if(!__admCred){ var s=getSession(); if(s&&s.admin&&s.ap) __admCred={e:s.email,p:s.ap}; }
   if(!__admCred){ showScreen("admin"); showGate(); return; }
   var btn=document.getElementById("adminBtn"); if(btn){ btn.disabled=true; btn.textContent="Loading…"; }
   try{
@@ -1460,7 +1462,6 @@ wireAdmin();
     var n=document.getElementById("userName"); if(n) n.textContent=firstName(s.name);
     var c=document.getElementById("userChip"); if(c) c.hidden=false;
     var ab=document.getElementById("adminBtn"); if(ab) ab.hidden=!(s&&s.admin);
-    if(s&&s.admin&&s.ap) __admCred={e:s.email,p:s.ap};
     hideGate();
   } else if(need){ if(s) clearSession(); showScreen("signin"); showGate(); }
   else { hideGate(); }
