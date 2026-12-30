@@ -1,6 +1,6 @@
 /* Denial Guru offline service worker.
    Bump VER on any release to invalidate old caches. */
-const VER = "denial-guru-v6";
+const VER = "denial-guru-v7";
 const RT  = VER + "-rt";
 const APP = ["./", "./index.html", "./manifest.webmanifest",
              "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png",
@@ -13,7 +13,7 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== VER && k !== RT).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => k.startsWith("denial-guru-") && k !== VER && k !== RT).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
